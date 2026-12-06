@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import secrets
 from typing import Optional
 
 from sqlalchemy import func, or_, select
@@ -12,10 +13,12 @@ from sqlalchemy.orm import selectinload
 
 from app.core.exceptions import ConflictError, ForbiddenError, NotFoundError, ValidationError
 from app.core.roles import PlatformRole, ShopRole
+from app.core.security import PasswordPolicyError, hash_password
 from app.models.manager_assignment import PlatformManagerShop
 from app.models.membership import ShopMembership
 from app.models.shop import Shop, ShopStatus
 from app.models.user import User
+from app.utils.phone import normalize_phone
 
 
 def normalize_slug(slug: str) -> str:
@@ -100,8 +103,20 @@ async def create_shop(
     name: str,
     slug: str,
     owner_user_id: Optional[int] = None,
+    owner_full_name: Optional[str] = None,
+    owner_email: Optional[str] = None,
+    owner_mobile: Optional[str] = None,
+    owner_password: Optional[str] = None,
 ) -> Shop:
-    """Create a new shop with auto-generated code and unique slug."""
+    """Create a new shop with auto-generated code, unique slug, and atomic owner onboarding."""
+    if owner_user_id is not None and owner_email is not None:
+        raise ValidationError("Provide either owner_user_id or owner_email, not both.")
+
+    if owner_mobile is not None:
+        normalized_mobile = normalize_phone(owner_mobile)
+        if not normalized_mobile:
+            raise ValidationError("Invalid owner mobile number.")
+
     clean_slug = normalize_slug(slug)
 
     # Check slug uniqueness
@@ -120,12 +135,34 @@ async def create_shop(
     db.add(shop)
     await db.flush()
 
-    # If an owner user is specified, add them as shop_owner
+    owner: User | None = None
     if owner_user_id is not None:
         owner = await db.scalar(select(User).where(User.id == owner_user_id))
         if owner is None:
             raise NotFoundError(f"Owner user {owner_user_id} not found.")
+    elif owner_email is not None:
+        clean_email = owner_email.strip().lower()
+        owner = await db.scalar(select(User).where(User.email == clean_email))
+        if owner is None:
+            if not owner_full_name or not owner_full_name.strip():
+                raise ValidationError("Owner full name is required when creating a new owner account.")
+            raw_password = owner_password or f"Tmp!{secrets.token_urlsafe(16)}9aA"
+            try:
+                hashed = hash_password(raw_password)
+            except PasswordPolicyError as exc:
+                raise ValidationError(str(exc)) from exc
+            owner = User(
+                email=clean_email,
+                full_name=owner_full_name.strip(),
+                hashed_password=hashed,
+                is_active=True,
+            )
+            db.add(owner)
+            await db.flush()
 
+    if owner is not None:
+        if not owner.is_active:
+            raise ValidationError("Selected owner user account is inactive.")
         membership = ShopMembership(
             shop_id=shop.id,
             user_id=owner.id,

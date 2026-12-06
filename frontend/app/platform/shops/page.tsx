@@ -39,7 +39,14 @@ function PlatformShopsContent() {
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [createForm, setCreateForm] = useState({ name: "", slug: "" });
+  const [createForm, setCreateForm] = useState({
+    name: "",
+    slug: "",
+    owner_full_name: "",
+    owner_email: "",
+    owner_mobile: "",
+    owner_password: "",
+  });
   const [createLoading, setCreateLoading] = useState(false);
 
   const fetchShops = useCallback(async () => {
@@ -81,10 +88,24 @@ function PlatformShopsContent() {
     e.preventDefault();
     setCreateLoading(true);
     try {
-      await platformApi.createShop(createForm);
-      toast({ title: "Success", description: "Shop created successfully" });
+      await platformApi.createShop({
+        name: createForm.name,
+        slug: createForm.slug,
+        owner_full_name: createForm.owner_full_name.trim() || undefined,
+        owner_email: createForm.owner_email.trim() || undefined,
+        owner_mobile: createForm.owner_mobile.trim() || undefined,
+        owner_password: createForm.owner_password || undefined,
+      });
+      toast({ title: "Success", description: "Shop and owner created successfully" });
       setCreateDialogOpen(false);
-      setCreateForm({ name: "", slug: "" });
+      setCreateForm({
+        name: "",
+        slug: "",
+        owner_full_name: "",
+        owner_email: "",
+        owner_mobile: "",
+        owner_password: "",
+      });
       fetchShops();
     } catch (err: any) {
       toast({ title: "Error", description: err.message || "Failed to create shop", variant: "destructive" });
@@ -170,6 +191,66 @@ function PlatformShopsContent() {
                   <p className="text-xs text-muted-foreground">
                     Lowercase, alphanumeric, hyphens only. Used in URLs.
                   </p>
+                </div>
+                <div className="border-t pt-3 mt-1 space-y-3">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Initial Shop Owner
+                  </p>
+                  <div className="grid gap-2">
+                    <label htmlFor="owner_full_name" className="text-sm font-medium">
+                      Owner Full Name
+                    </label>
+                    <Input
+                      id="owner_full_name"
+                      value={createForm.owner_full_name}
+                      onChange={(e) => setCreateForm({ ...createForm, owner_full_name: e.target.value })}
+                      placeholder="e.g., Ramesh Kumar"
+                      required
+                      disabled={createLoading}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <label htmlFor="owner_email" className="text-sm font-medium">
+                      Owner Email
+                    </label>
+                    <Input
+                      id="owner_email"
+                      type="email"
+                      value={createForm.owner_email}
+                      onChange={(e) => setCreateForm({ ...createForm, owner_email: e.target.value })}
+                      placeholder="owner@example.com"
+                      required
+                      disabled={createLoading}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <label htmlFor="owner_mobile" className="text-sm font-medium">
+                      Owner Mobile
+                    </label>
+                    <Input
+                      id="owner_mobile"
+                      value={createForm.owner_mobile}
+                      onChange={(e) => setCreateForm({ ...createForm, owner_mobile: e.target.value })}
+                      placeholder="+919876543210"
+                      required
+                      disabled={createLoading}
+                    />
+                  </div>
+                  <div className="grid gap-2">
+                    <label htmlFor="owner_password" className="text-sm font-medium">
+                      Initial Password
+                    </label>
+                    <Input
+                      id="owner_password"
+                      type="password"
+                      value={createForm.owner_password}
+                      onChange={(e) => setCreateForm({ ...createForm, owner_password: e.target.value })}
+                      placeholder="Min 8 chars, upper, lower, digit"
+                      minLength={8}
+                      required
+                      disabled={createLoading}
+                    />
+                  </div>
                 </div>
               </div>
               <DialogFooter>

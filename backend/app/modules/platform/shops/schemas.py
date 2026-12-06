@@ -5,15 +5,19 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 
 class ShopCreateRequest(BaseModel):
-    """Request to create a new shop with auto-generated code."""
+    """Request to create a new shop with auto-generated code and optional owner onboarding."""
 
     name: str = Field(min_length=2, max_length=255)
     slug: str = Field(min_length=2, max_length=120)
-    owner_user_id: Optional[int] = Field(default=None, description="Optional initial shop owner user ID")
+    owner_user_id: Optional[int] = Field(default=None, description="Optional existing shop owner user ID")
+    owner_full_name: Optional[str] = Field(default=None, min_length=2, max_length=255, description="New owner full name")
+    owner_email: Optional[EmailStr] = Field(default=None, description="Owner email (existing or new user)")
+    owner_mobile: Optional[str] = Field(default=None, min_length=10, max_length=20, description="Owner mobile number")
+    owner_password: Optional[str] = Field(default=None, min_length=8, max_length=128, description="Initial password for new owner")
 
 
 class ShopUpdateRequest(BaseModel):

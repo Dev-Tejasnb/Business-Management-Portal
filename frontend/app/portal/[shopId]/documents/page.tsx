@@ -129,13 +129,20 @@ export default function PortalDocumentsPage({ params }: { params: Promise<{ shop
                           <TableCell>{new Date(doc.created_at).toLocaleDateString()}</TableCell>
                           <TableCell>
                             {doc.status === "verified" && (
-                              <a
-                                href={`/api/documents/${doc.id}/download`}
-                                target="_blank"
-                                rel="noopener noreferrer"
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={async () => {
+                                  try {
+                                    const data = await customerPortalApi.getDocumentDownloadUrl(customer!.shop_id, doc.id);
+                                    window.open(data.url, "_blank", "noopener,noreferrer");
+                                  } catch (err) {
+                                    console.error("Failed to download document:", err);
+                                  }
+                                }}
                               >
-                                <Button variant="ghost" size="sm">Download</Button>
-                              </a>
+                                Download
+                              </Button>
                             )}
                             {doc.rejection_reason && (
                               <span className="text-sm text-destructive" title={doc.rejection_reason}>

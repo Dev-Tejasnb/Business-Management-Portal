@@ -74,7 +74,13 @@ async def create_shop(
         name=payload.name,
         slug=payload.slug,
         owner_user_id=payload.owner_user_id,
+        owner_full_name=payload.owner_full_name,
+        owner_email=str(payload.owner_email) if payload.owner_email else None,
+        owner_mobile=payload.owner_mobile,
+        owner_password=payload.owner_password,
     )
+    await db.commit()
+    await db.refresh(shop)
     await audit.record(
         action="shop.created",
         module=Module.SHOP,
@@ -84,7 +90,35 @@ async def create_shop(
         entity_id=str(shop.id),
         new_values={"code": shop.code, "name": shop.name, "slug": shop.slug},
     )
-    return ShopResponse.model_validate(shop)
+    owner = await service.get_shop_primary_owner(db, shop.id)
+    if owner is not None:
+        await audit.record(
+            action="shop.owner_assigned",
+            module=Module.MEMBERSHIP,
+            actor_user_id=user.id,
+            actor_role=user.platform_role,
+            shop_id=shop.id,
+            entity_type="user",
+            entity_id=str(owner.id),
+            new_values={
+                "owner_email": owner.email,
+                "owner_full_name": owner.full_name,
+                "owner_mobile": payload.owner_mobile,
+                "role": "shop_owner",
+            },
+        )
+    return ShopResponse(
+        id=shop.id,
+        code=shop.code,
+        name=shop.name,
+        slug=shop.slug,
+        status=shop.status,
+        created_at=shop.created_at,
+        updated_at=shop.updated_at,
+        primary_owner_id=owner.id if owner else None,
+        primary_owner_email=owner.email if owner else None,
+        primary_owner_name=owner.full_name if owner else None,
+    )
 
 
 @router.get(

@@ -11,15 +11,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { toast } from "@/components/ui/use-toast";
-import { staffApi, getMyMembership, type CreateStaffPayload } from "@/lib/api";
-import { Plus, Search, Loader2, MoreHorizontal, Edit, Trash2, Eye, UserPlus, ShieldCheck, ShieldX, Crown, Users, ChevronLeft, ChevronRight } from "lucide-react";
-
-const ROLE_BADGE_VARIANTS: Record<string, "default" | "success" | "warning" | "destructive" | "muted" | "info"> = {
-  shop_owner: "success",
-  shop_manager: "info",
-  staff: "default",
-  financial_staff: "warning",
-};
+import { staffApi, type CreateStaffPayload } from "@/lib/api";
+import {
+  ALL_SHOP_ROLES,
+  ASSIGNABLE_STAFF_ROLES,
+  ROLE_BADGE_VARIANTS,
+  formatShopRole,
+} from "@/lib/roles";
+import { Plus, Search, Loader2, MoreHorizontal, Edit, Eye, UserPlus, ShieldCheck, ShieldX, Crown, Users, ChevronLeft, ChevronRight } from "lucide-react";
 
 function formatDate(dateStr: string) {
   return new Date(dateStr).toLocaleDateString("en-US", {
@@ -59,6 +58,17 @@ function StaffManagementContent() {
   const [roleDialogOpen, setRoleDialogOpen] = useState(false);
   const [roleForm, setRoleForm] = useState<{ membership_id: number; role: CreateStaffPayload["role"] }>({ membership_id: 0, role: "staff" });
   const [roleLoading, setRoleLoading] = useState(false);
+
+  const [openMenuId, setOpenMenuId] = useState<number | null>(null);
+  const [viewMember, setViewMember] = useState<any | null>(null);
+  const [editMember, setEditMember] = useState<{ membership_id: number; full_name: string } | null>(null);
+  const [editLoading, setEditLoading] = useState(false);
+  const [statusConfirm, setStatusConfirm] = useState<{
+    membership_id: number;
+    user_name: string;
+    action: "activate" | "deactivate";
+  } | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
 
   // Fetch my membership to determine shop access
   useEffect(() => {
@@ -139,31 +149,51 @@ function StaffManagementContent() {
     }
   };
 
-  const handleActivate = async (membershipId: number) => {
-    if (!shopId) return;
+  const handleEditStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!shopId || !editMember) return;
+    setEditLoading(true);
     try {
-      await staffApi.activateStaff(shopId, membershipId);
-      toast({ title: "Success", description: "Staff activated" });
+      await staffApi.updateStaff(shopId, editMember.membership_id, { full_name: editMember.full_name });
+      toast({ title: "Success", description: "Staff details updated" });
+      setEditMember(null);
       fetchStaff();
     } catch (err: any) {
-      toast({ title: "Error", description: err.message || "Failed to activate staff", variant: "destructive" });
+      toast({ title: "Error", description: err.message || "Failed to update staff", variant: "destructive" });
+    } finally {
+      setEditLoading(false);
     }
   };
 
-  const handleDeactivate = async (membershipId: number) => {
-    if (!shopId) return;
-    if (!confirm("Are you sure you want to deactivate this staff member? They will lose access to this shop but their user account will remain.")) return;
+  const handleConfirmStatusChange = async () => {
+    if (!shopId || !statusConfirm) return;
+    setStatusLoading(true);
     try {
-      await staffApi.deactivateStaff(shopId, membershipId);
-      toast({ title: "Success", description: "Staff deactivated" });
+      if (statusConfirm.action === "deactivate") {
+        await staffApi.deactivateStaff(shopId, statusConfirm.membership_id);
+        toast({ title: "Success", description: "Staff deactivated" });
+      } else {
+        await staffApi.activateStaff(shopId, statusConfirm.membership_id);
+        toast({ title: "Success", description: "Staff activated" });
+      }
+      setStatusConfirm(null);
       fetchStaff();
     } catch (err: any) {
-      toast({ title: "Error", description: err.message || "Failed to deactivate staff", variant: "destructive" });
+      toast({
+        title: "Error",
+        description: err.message || `Failed to ${statusConfirm.action} staff`,
+        variant: "destructive",
+      });
+    } finally {
+      setStatusLoading(false);
     }
   };
 
   const openRoleDialog = (membershipId: number, currentRole: string) => {
-    setRoleForm({ membership_id: membershipId, role: currentRole as CreateStaffPayload["role"] });
+    const assignable = ASSIGNABLE_STAFF_ROLES.some((r) => r.value === currentRole)
+      ? (currentRole as CreateStaffPayload["role"])
+      : "staff";
+    setRoleForm({ membership_id: membershipId, role: assignable });
     setRoleDialogOpen(true);
   };
 
@@ -252,9 +282,11 @@ function StaffManagementContent() {
                       <SelectValue placeholder="Select role" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="shop_manager">Shop Manager</SelectItem>
-                      <SelectItem value="staff">Staff</SelectItem>
-                      <SelectItem value="financial_staff">Financial Staff</SelectItem>
+                      {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                        <SelectItem key={r.value} value={r.value}>
+                          {r.label}
+                        </SelectItem>
+                      ))}
                     </SelectContent>
                   </Select>
                 </div>
@@ -290,10 +322,11 @@ function StaffManagementContent() {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="">All Roles</SelectItem>
-            <SelectItem value="shop_owner">Shop Owner</SelectItem>
-            <SelectItem value="shop_manager">Shop Manager</SelectItem>
-            <SelectItem value="staff">Staff</SelectItem>
-            <SelectItem value="financial_staff">Financial Staff</SelectItem>
+            {ALL_SHOP_ROLES.map((r) => (
+              <SelectItem key={r.value} value={r.value}>
+                {r.label}
+              </SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={activeFilter} onValueChange={(v) => setActiveFilter(v as "true" | "false" | "")}>
@@ -341,7 +374,7 @@ function StaffManagementContent() {
                   <TableCell>{member.user_email}</TableCell>
                   <TableCell>
                     <Badge variant={ROLE_BADGE_VARIANTS[member.role] || "default"}>
-                      {member.role.replace("_", " ").replace(/\b\w/g, (l: string) => l.toUpperCase())}
+                      {formatShopRole(member.role)}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -351,36 +384,95 @@ function StaffManagementContent() {
                   </TableCell>
                   <TableCell>{formatDate(member.created_at)}</TableCell>
                   <TableCell className="text-right">
-                    <div className="flex items-center justify-end gap-2">
+                    <div className="relative inline-block text-left">
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => openRoleDialog(member.membership_id, member.role)}
-                        title="Change Role"
-                        disabled={!member.is_active}
+                        aria-label={`Actions for ${member.user_name}`}
+                        aria-expanded={openMenuId === member.membership_id}
+                        onClick={() =>
+                          setOpenMenuId(
+                            openMenuId === member.membership_id ? null : member.membership_id
+                          )
+                        }
+                        title="Actions"
                       >
-                        <Crown className="h-4 w-4" />
+                        <MoreHorizontal className="h-4 w-4" />
                       </Button>
-                      {member.is_active ? (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeactivate(member.membership_id)}
-                          title="Deactivate"
-                          className="text-red-600 hover:text-red-700"
-                        >
-                          <ShieldX className="h-4 w-4" />
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleActivate(member.membership_id)}
-                          title="Activate"
-                          className="text-green-600 hover:text-green-700"
-                        >
-                          <ShieldCheck className="h-4 w-4" />
-                        </Button>
+                      {openMenuId === member.membership_id && (
+                        <div className="absolute right-0 z-50 mt-1 w-48 rounded-md border bg-popover p-1 text-popover-foreground shadow-md">
+                          <button
+                            type="button"
+                            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setViewMember(member);
+                            }}
+                          >
+                            <Eye className="h-4 w-4" />
+                            View Details
+                          </button>
+                          <button
+                            type="button"
+                            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setEditMember({
+                                membership_id: member.membership_id,
+                                full_name: member.user_name,
+                              });
+                            }}
+                          >
+                            <Edit className="h-4 w-4" />
+                            Edit Name
+                          </button>
+                          <button
+                            type="button"
+                            disabled={!member.is_active || member.role === "shop_owner"}
+                            className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              openRoleDialog(member.membership_id, member.role);
+                            }}
+                          >
+                            <Crown className="h-4 w-4" />
+                            Change Role
+                          </button>
+                          {member.is_active ? (
+                            <button
+                              type="button"
+                              disabled={member.role === "shop_owner"}
+                              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-red-600 hover:bg-accent disabled:pointer-events-none disabled:opacity-50"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setStatusConfirm({
+                                  membership_id: member.membership_id,
+                                  user_name: member.user_name,
+                                  action: "deactivate",
+                                });
+                              }}
+                            >
+                              <ShieldX className="h-4 w-4" />
+                              Deactivate
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm text-green-600 hover:bg-accent"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                setStatusConfirm({
+                                  membership_id: member.membership_id,
+                                  user_name: member.user_name,
+                                  action: "activate",
+                                });
+                              }}
+                            >
+                              <ShieldCheck className="h-4 w-4" />
+                              Activate
+                            </button>
+                          )}
+                        </div>
                       )}
                     </div>
                   </TableCell>
@@ -438,10 +530,11 @@ function StaffManagementContent() {
                     <SelectValue placeholder="Select role" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="shop_owner">Shop Owner</SelectItem>
-                    <SelectItem value="shop_manager">Shop Manager</SelectItem>
-                    <SelectItem value="staff">Staff</SelectItem>
-                    <SelectItem value="financial_staff">Financial Staff</SelectItem>
+                    {ASSIGNABLE_STAFF_ROLES.map((r) => (
+                      <SelectItem key={r.value} value={r.value}>
+                        {r.label}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -456,6 +549,92 @@ function StaffManagementContent() {
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* View Staff Dialog */}
+      <Dialog open={!!viewMember} onOpenChange={(open) => !open && setViewMember(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Staff Member Details</DialogTitle>
+          </DialogHeader>
+          {viewMember && (
+            <div className="space-y-2 text-sm">
+              <p><span className="font-medium">Name:</span> {viewMember.user_name}</p>
+              <p><span className="font-medium">Email:</span> {viewMember.user_email}</p>
+              <p><span className="font-medium">Role:</span> {formatShopRole(viewMember.role)}</p>
+              <p><span className="font-medium">Status:</span> {viewMember.is_active ? "Active" : "Inactive"}</p>
+              <p><span className="font-medium">Joined:</span> {formatDate(viewMember.created_at)}</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setViewMember(null)}>Close</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Staff Name Dialog */}
+      <Dialog open={!!editMember} onOpenChange={(open) => !open && setEditMember(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit Staff Member</DialogTitle>
+          </DialogHeader>
+          <form onSubmit={handleEditStaff}>
+            <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                <label htmlFor="edit_full_name" className="text-sm font-medium">Full Name</label>
+                <Input
+                  id="edit_full_name"
+                  value={editMember?.full_name ?? ""}
+                  onChange={(e) =>
+                    editMember && setEditMember({ ...editMember, full_name: e.target.value })
+                  }
+                  minLength={2}
+                  required
+                  disabled={editLoading}
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setEditMember(null)} disabled={editLoading}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={editLoading}>
+                {editLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                Save Changes
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Activate / Deactivate Confirmation Dialog */}
+      <Dialog open={!!statusConfirm} onOpenChange={(open) => !open && setStatusConfirm(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {statusConfirm?.action === "deactivate" ? "Deactivate Staff Member" : "Activate Staff Member"}
+            </DialogTitle>
+            <DialogDescription>
+              {statusConfirm?.action === "deactivate"
+                ? `Are you sure you want to deactivate ${statusConfirm?.user_name}? They will immediately lose access to this shop.`
+                : `Are you sure you want to reactivate ${statusConfirm?.user_name}?`}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setStatusConfirm(null)} disabled={statusLoading}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant={statusConfirm?.action === "deactivate" ? "destructive" : "default"}
+              onClick={handleConfirmStatusChange}
+              disabled={statusLoading}
+            >
+              {statusLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {statusConfirm?.action === "deactivate" ? "Confirm Deactivate" : "Confirm Activate"}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

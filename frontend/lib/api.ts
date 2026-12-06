@@ -78,6 +78,10 @@ export interface CreateShopPayload {
   name: string;
   slug: string;
   owner_user_id?: number;
+  owner_full_name?: string;
+  owner_email?: string;
+  owner_mobile?: string;
+  owner_password?: string;
 }
 
 export interface UpdateShopPayload {
@@ -1514,6 +1518,13 @@ export const customerPortalApi = {
     if (params.status) searchParams.set("status", params.status);
     const res = await apiFetch(`/customer-portal/${shopId}/documents?${searchParams.toString()}`);
     if (!res.ok) throw new ApiError(res.status, "Failed to list documents");
+    return res.json();
+  },
+
+  /** Get short-lived signed download URL for a verified customer document */
+  async getDocumentDownloadUrl(shopId: number, documentId: number): Promise<{ url: string; filename: string; mime_type: string }> {
+    const res = await apiFetch(`/customer-portal/${shopId}/documents/${documentId}/download`);
+    if (!res.ok) throw new ApiError(res.status, "Failed to get document download URL");
     return res.json();
   },
 

@@ -273,11 +273,12 @@ async def change_staff_role(
         new_role=payload.role,
     )
 
+    actor_role = access.role if hasattr(access, "role") else user.platform_role
     await audit.record(
         action="staff.role_changed",
         module=Module.MEMBERSHIP,
         actor_user_id=user.id,
-        actor_role=user.platform_role,
+        actor_role=actor_role,
         shop_id=shop_id,
         entity_type="shop_membership",
         entity_id=str(membership.id),
@@ -319,11 +320,12 @@ async def activate_staff(
     """
     membership = await service.activate_staff(db, shop_id, membership_id)
 
+    actor_role = _access.role if hasattr(_access, "role") else user.platform_role
     await audit.record(
         action="staff.activated",
         module=Module.MEMBERSHIP,
         actor_user_id=user.id,
-        actor_role=user.platform_role,
+        actor_role=actor_role,
         shop_id=shop_id,
         entity_type="shop_membership",
         entity_id=str(membership.id),
@@ -365,11 +367,12 @@ async def deactivate_staff(
     """
     membership = await service.deactivate_staff(db, shop_id, membership_id)
 
+    actor_role = _access.role if hasattr(_access, "role") else user.platform_role
     await audit.record(
         action="staff.deactivated",
         module=Module.MEMBERSHIP,
         actor_user_id=user.id,
-        actor_role=user.platform_role,
+        actor_role=actor_role,
         shop_id=shop_id,
         entity_type="shop_membership",
         entity_id=str(membership.id),

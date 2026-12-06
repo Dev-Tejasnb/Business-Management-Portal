@@ -68,7 +68,7 @@ class CustomerAuthService:
             )
             return None
 
-        # Check account status
+        # Check account status and temporary lockout
         if customer_account.status != "active":
             await audit_service.record(
                 action=AuditAction.LOGIN_FAILURE,
@@ -84,6 +84,28 @@ class CustomerAuthService:
                 user_agent=None,
             )
             return None
+
+        from datetime import datetime, timezone
+        now = datetime.now(timezone.utc)
+        if customer_account.locked_until is not None:
+            locked_until = customer_account.locked_until
+            if locked_until.tzinfo is None:
+                locked_until = locked_until.replace(tzinfo=timezone.utc)
+            if locked_until > now:
+                await audit_service.record(
+                    action=AuditAction.LOGIN_FAILURE,
+                    module=Module.CUSTOMER,
+                    actor_user_id=None,
+                    actor_role="CUSTOMER",
+                    shop_id=shop_id,
+                    entity_type="customer_account",
+                    entity_id=str(customer_account.id),
+                    old_values=None,
+                    new_values={"email": email_normalized, "reason": "account_locked"},
+                    ip_address=None,
+                    user_agent=None,
+                )
+                return None
 
         # Verify password
         if not verify_password(password, customer_account.hashed_password):
@@ -123,10 +145,10 @@ class CustomerAuthService:
             customer_account.locked_until = None
 
         # Update last login time
-        from datetime import datetime, timezone
         customer_account.last_login_at = datetime.now(timezone.utc)
 
         await db.flush()
+        await db.refresh(customer_account)
 
         # Audit successful login
         await audit_service.record(
@@ -155,7 +177,9 @@ class CustomerAuthService:
 
         Returns (access_token, refresh_token, refresh_ttl_seconds).
         """
-        access_token = create_access_token(subject=str(customer_account.id))
+        access_token = create_access_token(
+            subject=str(customer_account.id), token_type="customer_access"
+        )
         refresh_token, ttl = await store.create(customer_account.id)
         return access_token, refresh_token, ttl
 
@@ -176,7 +200,9 @@ class CustomerAuthService:
         # after getting the customer account from the token.
         await store.revoke(refresh_token)
         new_refresh, ttl = await store.create(customer_account_id)
-        access_token = create_access_token(subject=str(customer_account_id))
+        access_token = create_access_token(
+            subject=str(customer_account_id), token_type="customer_access"
+        )
         return access_token, new_refresh, ttl, customer_account_id
 
     async def revoke_session(self, store: SessionStore, refresh_token: str) -> bool:

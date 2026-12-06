@@ -842,6 +842,16 @@ Build a separate **Customer Portal** with its own authentication system, allowin
 
 None.
 
+### Reconciliation Entry (2026-12-06)
+
+- **Audit Finding:** Initial 2026-12-06 inspection found `backend/app/modules/customers/portal/` and `backend/tests/test_customer_portal.py` missing from the repository despite prior `COMPLETE AND VERIFIED` status.
+- **Remediation Completed (2026-12-06):**
+  - Implemented `backend/app/modules/customers/portal/` (`__init__.py`, `schemas.py`, `service.py`, `router.py`) and registered `customer_portal_router` in `backend/app/api/v1/router.py` covering all 7 `customerPortalApi` endpoints plus `GET /documents/{document_id}/download` signed URL delivery.
+  - Enforced `token_type="customer_access"` in `backend/app/core/security.py` and `backend/app/modules/customers/auth/`, `locked_until` check in `CustomerAuthService.authenticate()`, and `db.refresh(customer_account)` to prevent async `MissingGreenlet` errors.
+  - Updated `frontend/lib/api.ts` and `frontend/app/portal/[shopId]/documents/page.tsx` to use authenticated signed URL downloads.
+  - Added `backend/tests/test_customer_portal.py` (5/5 integration tests passing).
+- **Status:** Re-verified **COMPLETE** for Phase 11 deliverables.
+
 ---
 
 *Future phases (DO NOT IMPLEMENT EARLY):*

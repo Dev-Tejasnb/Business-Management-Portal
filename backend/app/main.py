@@ -39,6 +39,10 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
         response.headers["Permissions-Policy"] = "geolocation=(), microphone=(), camera=()"
+        if request.url.path.startswith(f"{settings.API_V1_PREFIX}/auth") or request.url.path.startswith(
+            f"{settings.API_V1_PREFIX}/customer-auth"
+        ):
+            response.headers["Cache-Control"] = "no-store"
         # Remove server header for security
         if "server" in response.headers:
             del response.headers["server"]
@@ -77,6 +81,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
         docs_url="/docs" if not settings.is_production else None,
         redoc_url="/redoc" if not settings.is_production else None,
+        openapi_url="/openapi.json" if not settings.is_production else None,
     )
 
     app.add_middleware(

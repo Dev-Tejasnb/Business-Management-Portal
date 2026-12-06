@@ -2,7 +2,9 @@
 
 ## Status
 
-**COMPLETE AND VERIFIED**
+**COMPLETE AND VERIFIED (Reconciled 2026-12-06)**
+
+> **Reconciliation Note (2026-12-06):** A 2026-12-06 audit found `backend/app/modules/customers/portal/` and its integration tests missing. On 2026-12-06, `backend/app/modules/customers/portal/` (`__init__.py`, `schemas.py`, `service.py`, `router.py`), `backend/tests/test_customer_portal.py` (5/5 passing), cross-actor JWT type separation (`token_type="customer_access"`), `locked_until` enforcement, and the frontend document download handler were implemented and verified.
 
 ## Objective
 

@@ -90,7 +90,7 @@ def create_access_token(*, subject: str, token_type: str = "access") -> str:
     return jwt.encode(payload, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-def decode_access_token(token: str) -> dict[str, Any]:
+def decode_access_token(token: str, *, expected_type: str = "access") -> dict[str, Any]:
     """Decode and validate a JWT access token.
 
     Raises ``jwt.PyJWTError`` for invalid/expired/malformed tokens; callers turn
@@ -98,8 +98,8 @@ def decode_access_token(token: str) -> dict[str, Any]:
     """
     settings = get_settings()
     payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
-    if payload.get("type") != "access":
-        raise jwt.InvalidTokenError("Not an access token.")
+    if payload.get("type") != expected_type:
+        raise jwt.InvalidTokenError("Unexpected token type.")
     return payload
 
 

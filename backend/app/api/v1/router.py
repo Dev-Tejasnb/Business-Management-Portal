@@ -13,6 +13,7 @@ from app.modules.platform.shops.router import router as platform_shops_router
 from app.modules.services.router import router as services_router
 from app.modules.customers.router import router as customers_router
 from app.modules.customers.auth.router import router as customer_auth_router
+from app.modules.customers.portal.router import router as customer_portal_router
 from app.modules.shops.router import router as shops_router
 from app.modules.staff.router import router as staff_router
 from app.modules.applications.router import router as applications_router
@@ -28,6 +29,7 @@ api_router.include_router(staff_router, tags=["staff"])
 api_router.include_router(services_router, tags=["services"])
 api_router.include_router(customers_router, tags=["customers"])
 api_router.include_router(customer_auth_router, tags=["customer-auth"])
+api_router.include_router(customer_portal_router, tags=["customer-portal"])
 api_router.include_router(applications_router, tags=["applications"])
 api_router.include_router(documents_router, tags=["documents"])
 api_router.include_router(billing_router, tags=["billing"])

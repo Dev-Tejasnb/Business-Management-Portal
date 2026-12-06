@@ -1,0 +1,40 @@
+{$DOMAIN:localhost} {
+	encode gzip zstd
+
+	# Block API docs in production
+	@blocked_docs path /docs /docs/* /redoc /redoc/* /openapi.json
+	handle @blocked_docs {
+		respond 404
+	}
+
+	# Next.js health check
+	handle /api/health {
+		reverse_proxy frontend:3000
+	}
+
+	# Next.js auth proxy routes
+	handle /api/auth/* {
+		reverse_proxy frontend:3000
+	}
+
+	handle /api/customer-auth/* {
+		reverse_proxy frontend:3000
+	}
+
+	# FastAPI v1 API
+	handle /api/v1/* {
+		reverse_proxy backend:8000
+	}
+
+	# Everything else -> Next.js frontend
+	handle {
+		reverse_proxy frontend:3000
+	}
+
+	header {
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+		-Server
+	}
+}

@@ -251,3 +251,59 @@ async def test_platform_manager_assignment(client: AsyncClient, login, create_us
     await login("manager@example.com")
     resp = await client.get(f"/api/v1/platform/shops/{shop_id}")
     assert resp.status_code == 403
+
+
+
+async def test_create_shop_with_new_owner_onboarding_and_rollback(
+    client: AsyncClient, login, create_user
+) -> None:
+    """Platform shop creation atomically creates shop + new owner user + SHOP_OWNER membership."""
+    from sqlalchemy import select
+    from app.core.database import get_session_factory
+    from app.models.shop import Shop
+
+    await create_user("p_owner@example.com", platform_role=PlatformRole.OWNER)
+    await login("p_owner@example.com")
+
+    # 1. Invalid password policy rolls back shop creation
+    resp = await client.post(
+        "/api/v1/platform/shops",
+        json={
+            "name": "Rollback Shop",
+            "slug": "rollback-shop",
+            "owner_full_name": "Bad Pass Owner",
+            "owner_email": "badpass@example.com",
+            "owner_mobile": "+919876543210",
+            "owner_password": "weak",
+        },
+    )
+    assert resp.status_code == 422
+
+    factory = get_session_factory()
+    async with factory() as session:
+        rolled_back = await session.scalar(select(Shop).where(Shop.slug == "rollback-shop"))
+        assert rolled_back is None
+
+    # 2. Valid atomic creation
+    resp = await client.post(
+        "/api/v1/platform/shops",
+        json={
+            "name": "Onboarded Shop",
+            "slug": "onboarded-shop",
+            "owner_full_name": "Ramesh Owner",
+            "owner_email": "ramesh.owner@example.com",
+            "owner_mobile": "+919876543210",
+            "owner_password": "OwnerPass123!",
+        },
+    )
+    assert resp.status_code == 201, resp.text
+    body = resp.json()
+    assert body["primary_owner_email"] == "ramesh.owner@example.com"
+    assert body["primary_owner_name"] == "Ramesh Owner"
+    shop_id = body["id"]
+
+    # 3. New owner can authenticate and access only their assigned shop
+    await login("ramesh.owner@example.com", "OwnerPass123!")
+    me_resp = await client.get(f"/api/v1/shops/{shop_id}/memberships/me")
+    assert me_resp.status_code == 200
+    assert me_resp.json()["role"] == "shop_owner"

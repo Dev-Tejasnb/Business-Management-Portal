@@ -78,7 +78,7 @@ async def get_current_customer(
         raise UnauthorizedError()
     token = header.split(" ", 1)[1].strip()
     try:
-        payload = decode_access_token(token)
+        payload = decode_access_token(token, expected_type="customer_access")
     except jwt.PyJWTError:
         raise UnauthorizedError() from None
 

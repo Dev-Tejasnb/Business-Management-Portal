@@ -52,7 +52,7 @@ Customer → Service → Application → Documents → Billing → Payment → S
 | 8 | Billing & Payments | COMPLETE AND VERIFIED | 136/136 backend tests passed, frontend build passed, Docker services healthy, tenant isolation verified, billing/payment RBAC verified, invoice generation verified, concurrency protection verified, audit logging verified, responsive frontend verified |
 | 9 | Reports & Financial Analytics | COMPLETE AND VERIFIED | 28/28 report tests passed, frontend build passed, Docker services healthy, tenant isolation verified, report RBAC verified, Decimal precision verified, export functionality verified |
 | 10 | Receipt Generation & Communication | COMPLETE AND VERIFIED | 169/169 backend tests passed, frontend build passed, Docker services healthy, tenant isolation verified, receipt RBAC verified, PDF generation verified, communication channels verified, audit logging verified |
-| 11 | Customer Portal | COMPLETE AND VERIFIED | 169/169 backend tests passed, frontend build passed, Docker services healthy, tenant isolation verified, customer auth RBAC verified, portal pages verified, password change verified, audit logging verified |
+| 11 | Customer Portal | COMPLETE AND VERIFIED (Reconciled 2026-12-06) | Backend `customers/portal/` module, router registration, `customer_access` JWT separation, `locked_until` check, frontend signed download wiring, and `test_customer_portal.py` (5/5 passing) verified on 2026-12-06 |
 
 **Fixes made during Phase 5.1:**
 1. Missing Archive icon import
@@ -91,7 +91,7 @@ Customer → Service → Application → Documents → Billing → Payment → S
 ## Current Phase
 
 **Phase 11 — Customer Portal**  
-Status: **COMPLETE AND VERIFIED**
+Status: **COMPLETE AND VERIFIED (Reconciled 2026-12-06)** — `backend/app/modules/customers/portal/` and `backend/tests/test_customer_portal.py` (5/5 passing) implemented and verified.
 
 ### Implementation Summary
 
